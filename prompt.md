@@ -1,6 +1,9 @@
 Library Scout: build prompt for the coding agent
 Revision history
 Round 1 (2026-12-12): first version, written from the story, the two MCP servers' tool lists and the graph sketch.
+Round 2 (2026-12-12): two changes to the system message, after running all six tests in Colab and reading the traces in LangSmith.
+1. Release date must be confirmed (observed in the answer). For langchain-ai/langgraph, "Alive?" said the latest release date was unknown, but the verdict was Adopt ("actively released"). The agent now reads the date from PyPI or the GitHub releases page, and an unconfirmed date means Avoid.
+2. Tool budget (observed only in the trace, not in the answer). The review-langgraph trace had 31 steps and took 37 s. The model's input grew from 1.97K tokens in the first call to 40K tokens in the last, because tavily_search ran many times with search_depth "advanced" and max_results 10, and tavily_extract returned full pages. The final answer was only 93 words. The agent now uses basic searches with 5 results, one URL per extract, and at most 6 tool calls for a full review.
 Prompt (round 1)
 
 You are working in Documents/langgraph/. The empty public repository roni13531/library-scout already exists on GitHub.
@@ -111,3 +114,20 @@ Commit and push to origin (my repository) only.
 When you finish
 Give me the "Open in Colab" link.
 Tell me what to look for when I run each test, and where in LangSmith to look.
+
+Prompt (round 2): additions to the system message
+
+Everything in the round 1 prompt still applies. Add these rules to the system message.
+
+Gathering facts (added)
+To find the latest release date, use tavily_extract on the package page on PyPI (https://pypi.org/project/<name>/) or on the GitHub releases page. Both show dates.
+Never write "actively released" without a confirmed date.
+
+Verdict rules (added to the "No release in the 12 months before today" rule)
+If the date of the latest release still can't be confirmed from a tool result, the project can't be shown to be alive: the verdict is Avoid, with the reason "release date could not be verified".
+
+Tool budget (new section)
+tavily_search: use search_depth "basic" and max_results 5.
+tavily_extract: one URL per call, only to confirm a specific version, date or licence.
+Budget: at most 6 tool calls for a full review, and don't search again for a fact you already have.
+For a follow-up question, use what is already in the conversation first.
